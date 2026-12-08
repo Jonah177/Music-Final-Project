@@ -1,28 +1,21 @@
 import Link from "next/link";
 import Game from "@/components/Game";
-import { GENRES } from "@/data/prompts";
+import { getMatchingPrompts, parseFilters } from "@/lib/filters";
 
 export default async function PlayPage({ searchParams }) {
-  const params = await searchParams;
-  let genreList = [];
-  if (params.genres) {
-    genreList = params.genres.split(",");
-  }
+  const filters = parseFilters(await searchParams);
 
-  const validIds = GENRES.map((genre) => genre.id);
-  const genreIds = genreList.filter((id) => validIds.includes(id));
-
-  if (genreIds.length === 0) {
+  if (getMatchingPrompts(filters).length === 0) {
     return (
       <div className="panel center">
-        <h2>No genres picked</h2>
-        <p>Head back and choose at least one genre.</p>
+        <h2>No questions match</h2>
+        <p>Those filters rule out every question. Head back and loosen them up.</p>
         <Link href="/" className="btn">
-          Pick genres
+          Change filters
         </Link>
       </div>
     );
   }
 
-  return <Game genreIds={genreIds} />;
+  return <Game filters={filters} />;
 }

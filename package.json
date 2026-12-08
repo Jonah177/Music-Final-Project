@@ -2,10 +2,14 @@
   "name": "music-trivia-game",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "check": "node scripts/check-prompts.mjs",
+    "tiers": "node scripts/popularity-tiers.mjs",
+    "eras": "node scripts/answer-eras.mjs"
   },
   "dependencies": {
     "next": "^16.0.0",

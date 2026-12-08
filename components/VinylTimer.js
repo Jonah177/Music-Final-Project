@@ -4,7 +4,7 @@ export default function VinylTimer({ secondsLeft, spinning }) {
   const progress = secondsLeft / ROUND_SECONDS;
 
   let timerClass = "vinyl-timer";
-  if (secondsLeft <= 5) {
+  if (secondsLeft <= 10) {
     timerClass = "vinyl-timer urgent";
   }
 
