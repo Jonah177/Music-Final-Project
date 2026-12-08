@@ -22,7 +22,6 @@ export default function GenrePicker() {
   return (
     <section className="panel">
       <h2>Pick your genres</h2>
-      <p className="muted">Choose one or more genres. Prompts are pulled from these.</p>
 
       <div className="genre-grid">
         {GENRES.map((genre) => {

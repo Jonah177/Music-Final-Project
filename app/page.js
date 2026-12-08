@@ -8,9 +8,9 @@ export default function HomePage() {
       <section className="hero">
         <p className="eyebrow">Music trivia</p>
         <h1>
-          Anyone can name the hits.
+          Everybody knows the hits.
           <br />
-          <em>How deep can you go?</em>
+          <em>How much do you know?</em>
         </h1>
         <p className="lede">
           {ROUND_COUNT} prompts. {ROUND_SECONDS} seconds each. One answer per prompt. The more
