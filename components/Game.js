@@ -275,7 +275,7 @@ export default function Game({ filters }) {
           </form>
 
           <div className="guess-feedback" aria-live="polite">
-            {checking && <p className="checking">Not on our list. Checking Deezer…</p>}
+            {/*{checking && <p className="checking">Not on our list. Checking Deezer…</p>}*/}
             {!checking && latestMiss && <p className="miss-message">{missMessage(latestMiss, round)}</p>}
             {misses.length > 0 && (
               <ul className="miss-list" aria-label="Wrong guesses so far">

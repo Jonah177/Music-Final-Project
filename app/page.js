@@ -10,7 +10,7 @@ export default function HomePage() {
         <h1>
           Everybody knows the hits.
           <br />
-          <em>How deep do you go?</em>
+          <em>How big a fan are you?</em>
         </h1>
         <p className="lede">
           {ROUND_COUNT} prompts, {ROUND_SECONDS} seconds each. Keep guessing until you land a correct

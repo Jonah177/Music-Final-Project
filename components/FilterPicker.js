@@ -68,12 +68,12 @@ export default function FilterPicker() {
   const roundCount = Math.min(ROUND_COUNT, matchCount);
   const isDefault = Object.values(filters).every((ids) => ids.length === 0);
 
-  let countMessage = `${matchCount} questions match. Games are ${ROUND_COUNT} rounds.`;
-  if (matchCount === 0) {
-    countMessage = "No questions match these filters. Loosen them up a bit.";
-  } else if (matchCount < ROUND_COUNT) {
-    countMessage = `Only ${matchCount} question${matchCount === 1 ? "" : "s"} match, so this game will be ${roundCount} round${roundCount === 1 ? "" : "s"}.`;
-  }
+    let countMessage = `Games are ${roundCount} rounds.`;
+    if (matchCount === 0) {
+        countMessage = "No questions match these filters. Loosen them up a bit.";
+    } else if (roundCount === 1) {
+        countMessage = "This game will be 1 round.";
+    }
 
   return (
     <section className="panel">

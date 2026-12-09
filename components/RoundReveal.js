@@ -35,12 +35,12 @@ export default function RoundReveal({ prompt, result, isLastRound, onNext }) {
         </p>
       )}
 
-      {result.verifiedOnline && (
-        <p className="reveal-note">
-          Not on our list, but Deezer confirms <strong>{result.matchedName}</strong> is real. Ranked by its
-          popularity on Deezer.
-        </p>
-      )}
+      {/*{result.verifiedOnline && (*/}
+      {/*  <p className="reveal-note">*/}
+      {/*    Not on our list, but Deezer confirms <strong>{result.matchedName}</strong> is real. Ranked by its*/}
+      {/*    popularity on Deezer.*/}
+      {/*  </p>*/}
+      {/*)}*/}
       {speed && (
         <p className="reveal-speed">
           {result.basePoints} for the answer · {speed}

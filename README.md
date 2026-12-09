@@ -33,8 +33,7 @@ Other scripts:
    you get a correct answer or time runs out.
 4. A correct answer scores its tier (Common 25, Known 50, Rare 75, Obscure 100) **plus a
    speed bonus** of up to 50 points: the full 50 within the first 3 seconds, shrinking
-   to 0 at 60 seconds. So an Obscure answer after 40s (118) beats an instant Common
-   one (75), and an instant Obscure answer beats a slow one.
+   to 0 at 60 seconds. 
 5. Small typos are forgiven (see below), and the reveal tells you when an answer was corrected.
 6. For "name a song/album by…" prompts, an answer that isn't on our list is checked
    live on Deezer. If that artist really has a song/album by that name, it counts,
