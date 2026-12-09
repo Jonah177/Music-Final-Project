@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { TIER_LABELS, TIER_ORDER, MAX_POINTS_PER_ROUND } from "@/lib/scoring";
+import DailyShare from "@/components/DailyShare";
+import { TIER_LABELS, RESULT_TIERS, MAX_POINTS_PER_ROUND } from "@/lib/scoring";
 import { getRankedAnswers } from "@/lib/answers";
 
 // A fun title for the final score, as a share of the maximum possible.
@@ -15,7 +16,7 @@ function getRank(totalScore, maxScore) {
 function ReviewItem({ prompt, result, number }) {
   const ranked = getRankedAnswers(prompt);
 
-  // An answer confirmed on Deezer isn't in our list: slot it in at the top of its tier.
+  // An answer found on Deezer that the answer list doesn't include: slot it in at the top of its tier.
   if (result.verifiedOnline && !ranked.some((answer) => answer.name === result.matchedName)) {
     const at = ranked.findIndex((answer) => answer.tier === result.tier);
     ranked.splice(at === -1 ? ranked.length : at, 0, { name: result.matchedName, tier: result.tier });
@@ -38,7 +39,7 @@ function ReviewItem({ prompt, result, number }) {
           <span className="summary-tier">
             <span>{TIER_LABELS[result.tier]}</span>
             <strong>+{result.points}</strong>
-            {result.speedBonus > 0 && <span className="summary-speed">incl. +{result.speedBonus} speed</span>}
+            {result.speedBonus > 0 && <span className="summary-speed">incl. +{result.speedBonus * (result.multiplier ?? 1)} speed</span>}
           </span>
         </summary>
 
@@ -51,9 +52,11 @@ function ReviewItem({ prompt, result, number }) {
           {result.tier === "miss" && result.attempts.length > 0 && (
             <p className="muted review-caption">You tried: {result.attempts.join(", ")}</p>
           )}
-          <p className="muted review-caption">
-            All {ranked.length} answers, most niche first
-          </p>
+          {prompt.generic ? (
+            <p className="muted review-caption">Any {prompt.generic.noun} {prompt.generic.when} on Deezer counts.</p>
+          ) : (
+            <p className="muted review-caption">All {ranked.length} answers, most niche first</p>
+          )}
           <ol>
             {ranked.map((answer) => {
               const isYours = answer.name === result.matchedName;
@@ -81,31 +84,31 @@ function ReviewItem({ prompt, result, number }) {
   );
 }
 
-export default function Summary({ rounds, results, totalScore, previousBest, onPlayAgain }) {
-  const maxScore = results.length * MAX_POINTS_PER_ROUND;
+export default function Summary({ rounds, results, totalScore, previousBest, onPlayAgain, daily = null }) {
+  const maxScore = results.reduce((sum, result) => sum + MAX_POINTS_PER_ROUND * (result.multiplier ?? 1), 0);
 
   let bestMessage = `Your best with these filters: ${previousBest}`;
   if (totalScore > previousBest) {
     bestMessage = "New best score with these filters!";
   }
 
-  const totalSpeed = results.reduce((sum, result) => sum + (result.speedBonus ?? 0), 0);
+  const totalSpeed = results.reduce((sum, result) => sum + (result.speedBonus ?? 0) * (result.multiplier ?? 1), 0);
 
-  const tierCounts = [...TIER_ORDER, "miss"].map((tier) => ({
+  const tierCounts = [...RESULT_TIERS].reverse().concat("miss").map((tier) => ({
     tier,
     count: results.filter((result) => result.tier === tier).length,
   }));
 
   return (
     <div className="panel summary">
-      <p className="eyebrow">Game over</p>
+      <p className="eyebrow">{daily ? `Daily challenge #${daily.number}` : "Game over"}</p>
       <h2 className="summary-score">
         {totalScore}
         <span className="summary-max"> / {maxScore}</span>
       </h2>
       <p className="summary-rank">{getRank(totalScore, maxScore)}</p>
       {totalSpeed > 0 && <p className="muted">Including {totalSpeed} speed bonus points</p>}
-      <p className="muted">{bestMessage}</p>
+      {daily ? <DailyShare number={daily.number} question={rounds[0].text} result={results[0]} /> : <p className="muted">{bestMessage}</p>}
 
       <div className="tier-tally">
         {tierCounts.map(({ tier, count }) => (
@@ -125,12 +128,20 @@ export default function Summary({ rounds, results, totalScore, previousBest, onP
       </ol>
 
       <div className="actions center">
-        <Link href="/" className="btn ghost">
-          Change filters
-        </Link>
-        <button type="button" className="btn" onClick={onPlayAgain}>
-          Play again
-        </button>
+        {daily ? (
+          <Link href="/" className="btn ghost">
+            Play a full game
+          </Link>
+        ) : (
+          <>
+            <Link href="/" className="btn ghost">
+              Change filters
+            </Link>
+            <button type="button" className="btn" onClick={onPlayAgain}>
+              Play again
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

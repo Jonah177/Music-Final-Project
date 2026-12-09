@@ -7,22 +7,23 @@ import RoundReveal from "@/components/RoundReveal";
 import Summary from "@/components/Summary";
 import { GENRES } from "@/data/prompts";
 import { ROUND_SECONDS } from "@/lib/config";
-import { describeFilters } from "@/lib/filters";
+import { describeFilters, pointsMultiplier } from "@/lib/filters";
 import { pickRounds } from "@/lib/questions";
-import { MAX_SPEED_BONUS, TIER_POINTS, scoreAnswer, speedBonus } from "@/lib/scoring";
-import { getBestScore, saveBestScore } from "@/lib/storage";
+import { MAX_SPEED_BONUS, TIER_POINTS, rarestAnswer, scoreAnswer, speedBonus, squash } from "@/lib/scoring";
+import { getBestScore, saveBestScore, saveDaily } from "@/lib/storage";
 
 /*
 Phases: "ready" → ("answering" → "reveal") × rounds → "done"
 
 While answering, a wrong guess doesn't end the round: it's listed under the
 input and the clock keeps running until a correct answer or time runs out.
-A correct answer scores its tier points plus a speed bonus.
+A correct answer scores its tier points plus a speed bonus, both doubled in
+Extreme mode.
 */
 
-// Song/album prompts can accept unlisted answers that Deezer confirms.
+// Song, album, collaborator and generic prompts are judged by Deezer.
 function canCheckOnline(round) {
-  return round.lookup?.type === "track" || round.lookup?.type === "album";
+  return ["track", "album", "collab", "genericSong", "genericArtist", "genericAlbum", "genericAny"].includes(round.lookup?.type);
 }
 
 // Asks our API route whether Deezer knows this answer. Never throws.
@@ -42,17 +43,31 @@ async function checkOnline(round, answer) {
 function missMessage(miss, round) {
   switch (miss.reason) {
     case "era":
-      return `${miss.name} is on the list, but isn't from ${round.eraPhrase}.`;
+      return `${miss.name} fits, but isn't from ${round.eraPhrase}.`;
     case "eraOnline":
-      return `${miss.name} is real, but it came out in ${miss.year}.`;
+      return miss.year
+        ? `${miss.name} is real, but it came out in ${miss.year}.`
+        : `${miss.name} is real, but isn't from ${round.eraPhrase}.`;
     case "unavailable":
       return `Couldn't reach Deezer to check "${miss.text}". Try another answer.`;
+    case "wrongGenre":
+      return `${miss.name} is on Deezer, but not as a ${round.generic.noun}. Keep going!`;
+    case "notFound": {
+      const { type, artist } = round.lookup;
+      if (round.generic) return `Couldn't find a ${round.generic.noun} ${round.generic.when} called "${miss.text}" on Deezer.`;
+      if (type === "collab") return `Deezer has no song with ${artist} and "${miss.text}". Keep going!`;
+      return `Deezer doesn't have a ${artist} ${type === "album" ? "album" : "song"} called "${miss.text}". Keep going!`;
+    }
     default:
-      return `"${miss.text}" isn't on the list. Keep going!`;
+      return `"${miss.text}" doesn't fit this question. Keep going!`;
   }
 }
 
-export default function Game({ filters }) {
+/*
+`daily` (optional): { key, number, prompt } for the daily challenge, a single
+question with no filters. Its result is saved for the day instead of a best score.
+*/
+export default function Game({ filters, daily = null }) {
   const [phase, setPhase] = useState("ready");
   const [rounds, setRounds] = useState([]);
   const [roundIndex, setRoundIndex] = useState(0);
@@ -67,6 +82,7 @@ export default function Game({ filters }) {
   const roundToken = useRef(0); // changes whenever a round ends, so late Deezer replies are ignored
   const inputRef = useRef(null);
 
+  const multiplier = pointsMultiplier(filters);
   const round = rounds[roundIndex];
   const isLastRound = roundIndex + 1 >= rounds.length;
   const totalScore = results.reduce((sum, result) => sum + result.points, 0);
@@ -104,7 +120,12 @@ export default function Game({ filters }) {
   }
 
   function startGame() {
-    setRounds(pickRounds(filters));
+    if (daily) {
+      saveDaily(daily.key, { started: true });
+      setRounds([{ ...daily.prompt, base: daily.prompt, roundEras: null }]);
+    } else {
+      setRounds(pickRounds(filters));
+    }
     setRoundIndex(0);
     setResults([]);
     startRound();
@@ -117,28 +138,47 @@ export default function Game({ filters }) {
     setPhase("reveal");
   }
 
-  // A correct answer: tier points plus the speed bonus.
-  function accept(result, missList) {
-    const seconds = Math.min(ROUND_SECONDS, (Date.now() - roundStart.current) / 1000);
+  // A correct answer: tier points plus the speed bonus (times the mode's multiplier).
+  // `answeredAt` is when the guess was submitted, so waiting on Deezer costs nothing.
+  function accept(result, missList, answeredAt = Date.now()) {
+    const seconds = Math.min(ROUND_SECONDS, (answeredAt - roundStart.current) / 1000);
     const bonus = speedBonus(seconds, ROUND_SECONDS);
     finishRound(
-      { ...result, basePoints: result.points, speedBonus: bonus, points: result.points + bonus, seconds: Math.ceil(seconds) },
+      {
+        ...result,
+        basePoints: result.points,
+        speedBonus: bonus,
+        multiplier,
+        points: (result.points + bonus) * multiplier,
+        seconds: Math.ceil(seconds),
+      },
       missList
     );
   }
 
-  // Out of time. Whatever is still typed in the box gets one last check against the list.
+  // Out of time. Whatever is still typed in the box gets one last (offline) check against the answer list.
   function timeUp() {
     const typed = input.trim();
     if (typed) {
       const last = scoreAnswer(round, typed);
       if (last.tier !== "miss") {
-        finishRound({ ...last, basePoints: last.points, speedBonus: 0, seconds: ROUND_SECONDS }, misses);
+        finishRound(
+          { ...last, basePoints: last.points, speedBonus: 0, multiplier, points: last.points * multiplier, seconds: ROUND_SECONDS },
+          misses
+        );
         return;
       }
     }
     const missList = typed ? [...misses, { text: typed }] : misses;
-    finishRound({ ...scoreAnswer(round, ""), timedOut: true, basePoints: 0, speedBonus: 0 }, missList);
+    finishRound({ ...scoreAnswer(round, ""), timedOut: true, basePoints: 0, speedBonus: 0, multiplier }, missList);
+  }
+
+  // Gave up: the round ends with no points, and the reveal shows what would have counted.
+  function skip() {
+    if (phase !== "answering") return;
+    const typed = input.trim();
+    const missList = typed ? [...misses, { text: typed }] : misses;
+    finishRound({ ...scoreAnswer(round, ""), skipped: true, basePoints: 0, speedBonus: 0, multiplier }, missList);
   }
 
   async function handleSubmit(event) {
@@ -148,19 +188,21 @@ export default function Game({ filters }) {
       return;
     }
 
+    const answeredAt = Date.now();
     const local = scoreAnswer(round, typed);
-    if (local.tier !== "miss") {
-      accept(local, misses);
-      return;
-    }
+    const recordMiss = (miss) => {
+      setMisses((previous) => [...previous, miss]);
+      setInput("");
+      inputRef.current?.focus();
+    };
 
-    let miss = { text: typed, reason: "notListed" };
-
-    // On the full list, but not from the eras this round allows?
-    const full = round.roundEras ? scoreAnswer(round.base, typed) : null;
-    if (full && full.tier !== "miss") {
-      miss = { text: typed, reason: "era", name: full.matchedName };
-    } else if (canCheckOnline(round)) {
+    /*
+    Song, album and collaborator prompts: Deezer is the judge. It says whether
+    the answer exists and (for songs/albums) when it came out. The answer list
+    only supplies tiers, and is the fallback when Deezer can't be reached or its
+    search misses something the answer list includes.
+    */
+    if (canCheckOnline(round)) {
       const token = roundToken.current;
       setChecking(true);
       const online = await checkOnline(round, typed);
@@ -170,22 +212,57 @@ export default function Game({ filters }) {
       setChecking(false);
 
       if (online.found && !online.outOfEra) {
+        const tier = online.name === rarestAnswer(round) ? "pull" : online.tier;
         accept(
-          { ...local, tier: online.tier, points: TIER_POINTS[online.tier], matchedName: online.name, verifiedOnline: true },
-          misses
+          {
+            ...local,
+            tier,
+            points: TIER_POINTS[tier],
+            matchedName: online.name,
+            corrected: squash(online.name) !== squash(typed),
+            verifiedOnline: !online.listed,
+          },
+          misses,
+          answeredAt
         );
         return;
       }
-      if (online.outOfEra) miss = { text: typed, reason: "eraOnline", name: online.name, year: online.year };
-      if (online.unavailable) miss = { text: typed, reason: "unavailable" };
+      if (online.outOfEra) {
+        recordMiss({ text: typed, reason: "eraOnline", name: online.name, year: online.year });
+        return;
+      }
+      if (local.tier !== "miss") {
+        accept(local, misses, answeredAt); // Deezer missed it (or is down), but it's a listed answer for this round
+        return;
+      }
+      if (online.wrongGenre) {
+        recordMiss({ text: typed, reason: "wrongGenre", name: online.name });
+        return;
+      }
+      recordMiss({ text: typed, reason: online.unavailable ? "unavailable" : "notFound" });
+      return;
     }
 
-    setMisses((previous) => [...previous, miss]);
-    setInput("");
-    inputRef.current?.focus();
+    // Category prompts ("a rapper from Memphis") can only use their list:
+    // no free API knows where an artist is from.
+    if (local.tier !== "miss") {
+      accept(local, misses, answeredAt);
+      return;
+    }
+    const full = round.roundEras ? scoreAnswer(round.base, typed) : null;
+    if (full && full.tier !== "miss") {
+      recordMiss({ text: typed, reason: "era", name: full.matchedName });
+      return;
+    }
+    recordMiss({ text: typed, reason: "wrong" });
   }
 
   function finishGame() {
+    if (daily) {
+      saveDaily(daily.key, { result: { ...results[0], question: round.text } });
+      setPhase("done");
+      return;
+    }
     const best = getBestScore(filters);
     setPreviousBest(best);
     if (totalScore > best) {
@@ -206,16 +283,27 @@ export default function Game({ filters }) {
   if (phase === "ready") {
     return (
       <div className="panel center">
-        <p className="eyebrow">{describeFilters(filters)}</p>
+        <p className="eyebrow">{daily ? `Daily challenge #${daily.number}` : describeFilters(filters)}</p>
         <h2>Ready?</h2>
+        {daily && (
+          <p className="daily-rules">
+            One question, the same for everyone today. You only get one try, so make it count, then
+            share your result.
+          </p>
+        )}
         <p className="muted">
           You get {ROUND_SECONDS} seconds per prompt. Wrong guesses don&apos;t end the round, so keep
           trying until you land a correct answer. Obscure answers score more, and answering fast earns
           up to {MAX_SPEED_BONUS} bonus points. Small typos are forgiven.
         </p>
+        {multiplier > 1 && (
+          <p className="reveal-multiplier">
+            Extreme mode: every question is narrowed to a nationality or location, and all points are doubled.
+          </p>
+        )}
         <div className="actions center">
           <Link href="/" className="btn ghost">
-            Change filters
+            {daily ? "Back" : "Change filters"}
           </Link>
           <button type="button" className="btn" onClick={startGame} autoFocus>
             Start game
@@ -233,6 +321,7 @@ export default function Game({ filters }) {
         totalScore={totalScore}
         previousBest={previousBest}
         onPlayAgain={startGame}
+        daily={daily}
       />
     );
   }
@@ -272,10 +361,13 @@ export default function Game({ filters }) {
             <button type="submit" className="btn" disabled={checking}>
               {checking ? "Checking…" : "Lock it in"}
             </button>
+            <button type="button" className="btn ghost" onClick={skip}>
+              Skip
+            </button>
           </form>
 
           <div className="guess-feedback" aria-live="polite">
-            {checking && <p className="checking">Not on our list. Checking Deezer…</p>}
+            {checking && <p className="checking">Checking Deezer…</p>}
             {!checking && latestMiss && <p className="miss-message">{missMessage(latestMiss, round)}</p>}
             {misses.length > 0 && (
               <ul className="miss-list" aria-label="Wrong guesses so far">

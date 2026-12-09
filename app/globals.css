@@ -1,19 +1,22 @@
 :root {
-  --bg: #16120e;
-  --surface: #221b15;
-  --surface-2: #2d241c;
-  --border: #3d3127;
-  --text: #f3e6cf;
-  --muted: #b3a38a;
+  /* Off-white and light blue */
+  --bg: #f7f5ef;
+  --surface: #fdfcf8;
+  --surface-2: #edf3f9;
+  --border: #d3dfeb;
+  --text: #1b2a3b;
+  --muted: #5d6e81;
 
-  --accent: #f2a541;
-  --accent-ink: #1d1409;
+  --accent: #8cc8f0;
+  --accent-ink: #0e2a45;
+  --accent-text: #2470b3; /* the accent as readable text */
 
-  --tier-common: #9c8f7b;
-  --tier-known: #3fa7a0;
-  --tier-rare: #f2a541;
-  --tier-obscure: #ff5d8f;
-  --tier-miss: #6b5f52;
+  --tier-common: #6f7f90;
+  --tier-known: #1f8a7d;
+  --tier-rare: #b8720f;
+  --tier-obscure: #cf3f74;
+  --tier-pull: #5b45d6;
+  --tier-miss: #9aa6b3;
 
   --radius: 14px;
   --font-display: Georgia, serif;
@@ -35,7 +38,7 @@ body {
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(1200px 600px at 80% -10%, #3a2414 0%, transparent 60%),
+    radial-gradient(1200px 600px at 80% -10%, #d6eafa 0%, transparent 60%),
     var(--bg);
   color: var(--text);
   font-family: var(--font-body);
@@ -84,7 +87,7 @@ a {
 }
 
 .logo span {
-  color: var(--accent);
+  color: var(--accent-text);
   font-style: italic;
 }
 
@@ -107,7 +110,7 @@ a {
   text-transform: uppercase;
   letter-spacing: 0.14em;
   font-size: 0.75rem;
-  color: var(--accent);
+  color: var(--accent-text);
   margin: 0 0 0.5rem;
 }
 
@@ -167,7 +170,7 @@ a {
 }
 
 .hero em {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .lede {
@@ -178,14 +181,14 @@ a {
 
 .tier-legend {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 0.5rem;
   margin-bottom: 1.5rem;
 }
 
 .speed-note {
   margin: -0.75rem 0 1.5rem;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -204,8 +207,6 @@ a {
   margin: 0.25rem 0 0;
 }
 
-.txt-in { color: var(--tier-known); }
-.txt-out { color: var(--tier-obscure); }
 
 .filter-group {
   margin-top: 1.25rem;
@@ -253,15 +254,7 @@ a {
   background: color-mix(in srgb, var(--tier-known) 20%, var(--surface-2));
 }
 
-.filter-chip.is-out {
-  border-color: var(--tier-obscure);
-  background: color-mix(in srgb, var(--tier-obscure) 10%, var(--surface-2));
-  color: var(--muted);
-  text-decoration: line-through;
-}
-
 .filter-chip.is-in .chip-icon { color: var(--tier-known); }
-.filter-chip.is-out .chip-icon { color: var(--tier-obscure); }
 
 .match-count {
   margin: 1.25rem 0 0;
@@ -277,6 +270,7 @@ a {
 .tier-known { --tier-color: var(--tier-known); }
 .tier-rare { --tier-color: var(--tier-rare); }
 .tier-obscure { --tier-color: var(--tier-obscure); }
+.tier-pull { --tier-color: var(--tier-pull); }
 .tier-miss { --tier-color: var(--tier-miss); }
 
 .round-meta {
@@ -320,12 +314,18 @@ a {
 
 .answer-input:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--accent-text);
+}
+
+/* Keyboard focus ring, in the theme's blue instead of the browser default. */
+:where(a, button, summary):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent-text) 55%, transparent);
+  outline-offset: 2px;
 }
 
 .vinyl-timer {
   --size: 170px;
-  --ring: var(--accent);
+  --ring: var(--accent-text);
   width: var(--size);
   height: var(--size);
   border-radius: 50%;
@@ -378,6 +378,111 @@ a {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* 30-second Deezer clip on the reveal screen */
+.song-clip {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0.8rem 0;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.song-clip img {
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.song-clip-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.song-clip-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.song-clip audio {
+  width: 100%;
+  height: 32px;
+}
+
+/* Header link and the daily challenge */
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.header-link {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.header-link:hover {
+  text-decoration: underline;
+}
+
+.daily-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1.5rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.daily-banner:hover {
+  border-color: var(--accent-text);
+}
+
+.daily-banner-go {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+.daily-rules,
+.daily-done {
+  margin: 0.5rem auto;
+  max-width: 32rem;
+}
+
+.daily-share {
+  margin: 1rem auto;
+  max-width: 24rem;
+  text-align: center;
+}
+
+.daily-share-text {
+  margin: 0 0 0.8rem;
+  padding: 0.8rem 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font-family: inherit;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  text-align: left;
+}
+
+.daily-share-status {
+  margin-top: 0.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -571,7 +676,7 @@ a {
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .summary-max {
@@ -583,7 +688,7 @@ a {
   font-family: var(--font-display);
   font-size: 1.3rem;
   font-style: italic;
-  color: var(--accent);
+  color: var(--accent-text);
   margin: 0.25rem 0;
 }
 
@@ -665,7 +770,7 @@ a {
 
 .reveal-speed {
   margin: 0.4rem 0 0;
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
   font-size: 0.95rem;
 }
@@ -688,7 +793,7 @@ a {
 
 @media (max-width: 560px) {
   .tier-legend {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .answer-form {
@@ -698,4 +803,68 @@ a {
   .review-answers {
     padding-left: 1rem;
   }
+}
+
+/* Normal / Extreme switch */
+.mode-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+.mode-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mode-option span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.mode-option.is-active {
+  border-color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 35%, var(--surface));
+}
+
+.mode-option.mode-extreme.is-active {
+  border-color: var(--tier-obscure);
+  background: color-mix(in srgb, var(--tier-obscure) 12%, var(--surface));
+}
+
+.mode-option.mode-extreme.is-active strong {
+  color: var(--tier-obscure);
+}
+
+.reveal-multiplier {
+  color: var(--tier-obscure);
+  font-weight: 600;
+}
+
+/* Footer with the Deezer credit */
+.site-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.deezer-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.85rem;
 }

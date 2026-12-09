@@ -1,6 +1,9 @@
 /*
 Works out which eras each answer belongs to, using Deezer release dates,
-and writes them to data/answer-eras.json for the game.
+and writes them to data/answer-eras.json for the game. It also writes
+data/answer-popularity.json (each answer's Deezer popularity, from the cache
+`npm run tiers` fills), which picks each question's Day One: the least
+popular answer in its most niche tier.
 
   npm run eras                  look up anything new and rebuild answer-eras.json
   npm run eras -- --refresh     look every answer up again
@@ -40,6 +43,7 @@ const DATA_FILE = path.join(root, "data/prompts.js");
 const CACHE_FILE = path.join(root, "data/popularity.json");
 const OUT_FILE = path.join(root, "data/answer-eras.json");
 const OVERRIDES_FILE = path.join(root, "data/era-overrides.json");
+const POPULARITY_FILE = path.join(root, "data/answer-popularity.json");
 const REFRESH = process.argv.includes("--refresh");
 const OFFLINE = process.argv.includes("--offline"); // only rebuild answer-eras.json from what's cached
 
@@ -79,7 +83,7 @@ function erasFor(years, type) {
 function lookupFor(prompt, name) {
   const config = prompt.lookup ?? {};
   const type = config.type ?? "artist";
-  if (type === "artist") return { key: `artist|${name}`, type };
+  if (type === "artist" || type === "collab") return { key: `artist|${name}`, type: "artist" };
   const artist = config.artistFor?.[name] ?? config.artist;
   return { key: `${type}|${artist}|${name}`, type, artist };
 }
@@ -136,9 +140,11 @@ async function releaseYear(entry, lookup) {
   if (kind === "track") matches.sort((a, b) => b.rank - a.rank);
 
   // The earliest release among the top few versions is (almost always) the original.
+  // Songs use their album's date: a track's own date is when it went up digitally.
   const years = [];
-  for (const item of matches.slice(0, 4)) {
-    const details = await getJSON(`/${kind}/${item.id}`);
+  const albumIds = [...new Set(matches.map((item) => (kind === "track" ? item.album?.id : item.id)).filter(Boolean))];
+  for (const id of albumIds.slice(0, 6)) {
+    const details = await getJSON(`/album/${id}`);
     const year = yearOf(details?.release_date);
     if (year) years.push(year);
   }
@@ -222,6 +228,21 @@ async function main() {
     }
   }
   fs.writeFileSync(OUT_FILE, JSON.stringify(out) + "\n");
+
+  // { promptId: { answer: popularity } }, only for answers Deezer recognised.
+  const popularity = {};
+  for (const prompt of PROMPTS) {
+    popularity[prompt.id] = {};
+    for (const tier of TIERS) {
+      for (const entry of prompt.answers[tier]) {
+        const name = displayName(entry);
+        if (prompt.lookup?.skip?.includes(name)) continue;
+        const score = cache[lookupFor(prompt, name).key]?.popularity;
+        if (score > 0) popularity[prompt.id][name] = score;
+      }
+    }
+  }
+  fs.writeFileSync(POPULARITY_FILE, JSON.stringify(popularity) + "\n");
 
   const tagged = Object.values(out).reduce((sum, answers) => sum + Object.keys(answers).length, 0);
   console.log(`\nWrote eras for ${tagged} answers to data/answer-eras.json.`);

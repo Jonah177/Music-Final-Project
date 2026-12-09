@@ -91,8 +91,9 @@ function writeCache(cache) {
 function lookupFor(prompt, name) {
   const config = prompt.lookup ?? {};
   const type = config.type ?? "artist";
-  if (type === "artist") {
-    return { key: `artist|${name}`, type };
+  // "collab" answers ("an artist Drake has a song with") are artists too.
+  if (type === "artist" || type === "collab") {
+    return { key: `artist|${name}`, type: "artist" };
   }
   const artist = config.artistFor?.[name] ?? config.artist;
   return { key: `${type}|${artist}|${name}`, type, artist };
@@ -207,7 +208,7 @@ and `rows` describes every answer for the report.
 // ranked "The Man Who Sold the World" above "Smells Like Teen Spirit"), so
 // those prompts keep their hand-placed tiers. Their scores are still cached:
 // the live answer check uses them as tier cut-offs for unlisted answers.
-const RETIER_TYPES = ["artist"];
+const RETIER_TYPES = ["artist", "collab"];
 
 // Puts a song/album prompt back to its hand-placed tiers, in the original order.
 function restoreHandTiers(prompt, handTiers) {

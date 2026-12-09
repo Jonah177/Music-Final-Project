@@ -1,4 +1,21 @@
+import SongClip from "@/components/SongClip";
+import { getAnswersToShow } from "@/lib/answers";
 import { TIER_LABELS } from "@/lib/scoring";
+
+/*
+What to play: the answer itself for song prompts, a song from the album or
+by the artist otherwise. Generic answers come back as "Title by Artist".
+*/
+function clipFor(prompt, result) {
+  if (result.tier === "miss") return null;
+  const name = result.matchedName ?? result.answer;
+  const { type, artist } = prompt.lookup ?? {};
+  if (type === "track" || type === "album") return { query: name, artist };
+  if (type === "collab") return { query: artist, artist: name }; // a song they're both on
+  const by = name.lastIndexOf(" by ");
+  if (prompt.generic && by > 0) return { query: name.slice(0, by), artist: name.slice(by + 4) };
+  return { query: name, artist: name };
+}
 
 // "Answered in 4s · +50 speed bonus"
 function speedLine(result) {
@@ -6,16 +23,16 @@ function speedLine(result) {
   if (!result.speedBonus) return `Answered with the clock at zero · no speed bonus`;
   return `Answered in ${result.seconds}s · +${result.speedBonus} speed bonus`;
 }
-import { getAnswersToShow } from "@/lib/answers";
 
 export default function RoundReveal({ prompt, result, isLastRound, onNext }) {
   const answersToShow = getAnswersToShow(prompt, result);
 
   const speed = speedLine(result);
+  const clip = clipFor(prompt, result);
 
-  let listTitle = "You could have gone deeper with";
-  if (result.tier === "miss") listTitle = "Some answers on the list";
-  if (result.tier === "obscure") listTitle = "Other deep cuts";
+  let listTitle = "A better pull could've been…";
+  if (result.tier === "miss") listTitle = "You could've pulled…";
+  if (result.tier === "pull") listTitle = "Other great pulls";
 
   return (
     <div className={`reveal tier-${result.tier}`}>
@@ -25,7 +42,9 @@ export default function RoundReveal({ prompt, result, isLastRound, onNext }) {
       </div>
 
       {result.tier === "miss" ? (
-        <p className="reveal-answer">Time&apos;s up! No correct answer this round.</p>
+        <p className="reveal-answer">
+          {result.skipped ? "Skipped. No points this round." : "Time's up! No correct answer this round."}
+        </p>
       ) : (
         <p className="reveal-answer">
           You said <strong>{result.answer}</strong>
@@ -35,15 +54,17 @@ export default function RoundReveal({ prompt, result, isLastRound, onNext }) {
         </p>
       )}
 
+      {clip && <SongClip key={`${clip.query}|${clip.artist}`} query={clip.query} artist={clip.artist} />}
+
       {result.verifiedOnline && (
         <p className="reveal-note">
-          Not on our list, but Deezer confirms <strong>{result.matchedName}</strong> is real. Ranked by its
-          popularity on Deezer.
+          Found on Deezer, ranked by its popularity there.
         </p>
       )}
       {speed && (
         <p className="reveal-speed">
           {result.basePoints} for the answer · {speed}
+          {result.multiplier > 1 && <span className="reveal-multiplier"> · ×{result.multiplier} Extreme</span>}
         </p>
       )}
       {result.attempts.length > 0 && (
