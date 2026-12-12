@@ -9,7 +9,10 @@
     "start": "next start",
     "check": "node scripts/check-prompts.mjs",
     "tiers": "node scripts/popularity-tiers.mjs",
-    "eras": "node scripts/answer-eras.mjs"
+    "eras": "node scripts/answer-eras.mjs && node scripts/song-dates.mjs",
+    "songs": "node scripts/generate-song-prompts.mjs",
+    "test": "node --import ./tests/register.mjs --test tests/*.test.mjs",
+    "test:live": "node --import ./tests/register.mjs --test --test-concurrency=1 tests/live/*.test.mjs"
   },
   "dependencies": {
     "next": "^16.0.0",

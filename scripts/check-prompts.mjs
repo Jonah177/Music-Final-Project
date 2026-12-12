@@ -1,5 +1,8 @@
-// Checks data/prompts.js for mistakes. Run with: npm run check
-import { GENRES, ERAS, PROMPTS } from "../data/prompts.js";
+// Checks data/prompts.js and data/generated-prompts.js for mistakes. Run with: npm run check
+import { GENRES, ERAS, PROMPTS as WRITTEN } from "../data/prompts.js";
+import { GENERATED_PROMPTS } from "../data/generated-prompts.js";
+
+const PROMPTS = [...WRITTEN, ...GENERATED_PROMPTS];
 
 const TIERS = ["common", "known", "rare", "obscure"];
 const genreIds = new Set(GENRES.map((genre) => genre.id));
@@ -17,6 +20,7 @@ for (const prompt of PROMPTS) {
   if (seenIds.has(prompt.id)) problems.push(`${where}: duplicate id`);
   seenIds.add(prompt.id);
 
+  if (prompt.extreme !== undefined && typeof prompt.extreme !== "boolean") problems.push(`${where}: extreme must be true or false`);
   if (!genreIds.has(prompt.genre)) problems.push(`${where}: unknown genre "${prompt.genre}"`);
   if (!Array.isArray(prompt.eras) || prompt.eras.length === 0) problems.push(`${where}: needs at least one era`);
   for (const era of prompt.eras ?? []) {
@@ -25,7 +29,7 @@ for (const prompt of PROMPTS) {
 
   if (prompt.lookup) {
     const { type = "artist", artist } = prompt.lookup;
-    if (!["artist", "track", "album"].includes(type)) problems.push(`${where}: lookup.type must be artist, track or album`);
+    if (!["artist", "track", "album", "collab"].includes(type)) problems.push(`${where}: lookup.type must be artist, track, album or collab`);
     if (type !== "artist" && !artist) problems.push(`${where}: lookup.artist is required for ${type} prompts`);
   }
 
@@ -54,9 +58,12 @@ for (const prompt of PROMPTS) {
   }
 }
 
-const perGenre = GENRES.map((genre) => `${genre.label}: ${PROMPTS.filter((p) => p.genre === genre.id).length}`);
+const perGenre = GENRES.map((genre) => {
+  const all = PROMPTS.filter((p) => p.genre === genre.id);
+  return `${genre.label}: ${all.length - all.filter((p) => p.extreme).length}+${all.filter((p) => p.extreme).length}`;
+});
 const perEra = ERAS.map((era) => `${era.label}: ${PROMPTS.filter((p) => p.eras.includes(era.id)).length}`);
-console.log(`${PROMPTS.length} prompts`);
+console.log(`${PROMPTS.length} prompts, ${GENERATED_PROMPTS.length} of them generated from Deezer (${PROMPTS.filter((p) => !p.extreme).length} normal, ${PROMPTS.filter((p) => p.extreme).length} extreme; per genre shown as normal+extreme)`);
 console.log(`By genre  ${perGenre.join(" | ")}`);
 console.log(`By era    ${perEra.join(" | ")}`);
 

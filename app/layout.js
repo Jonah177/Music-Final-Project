@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Fraunces, Space_Grotesk } from "next/font/google";
 import { GAME_NAME, GAME_DESCRIPTION, FOOTER_TEXT } from "@/lib/config";
-import "./globals.css";
 import Image from "next/image";
+import "./globals.css";
 
 const display = Fraunces({ subsets: ["latin"], variable: "--font-display" });
 const body = Space_Grotesk({ subsets: ["latin"], variable: "--font-body" });
@@ -20,18 +20,16 @@ export default function RootLayout({ children }) {
           <Link href="/" className="logo">
             {GAME_NAME}
           </Link>
+          <Link href="/daily" className="header-link">
+            Daily challenge
+          </Link>
         </header>
         <main className="site-main">{children}</main>
         <footer className="site-footer">
           <span>{FOOTER_TEXT}</span>
-          <a
-              href="https://www.deezer.com"
-              className="deezer-credit"
-              target="_blank"
-              rel="noopener noreferrer"
-          >
+          <a href="https://www.deezer.com" className="deezer-credit" target="_blank" rel="noopener noreferrer">
             <span>Music data from Deezer</span>
-            <Image src="/Heart Icon.png" alt="Deezer" width={20} height={20} />
+            <Image src="/deezer-heart.png" alt="Deezer" width={20} height={20} />
           </a>
         </footer>
       </body>
